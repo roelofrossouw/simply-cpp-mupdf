@@ -104,8 +104,18 @@ namespace sc::mupdf {
 
     std::string line::text() const {
         if (!line_) return {};
+        // A Symbol or Wingdings character (bullets, arrows, ticks) comes out in the private use area
+        // at U+F000-U+F0FF. Beside other text it's a bullet: "•", not a reason to drop the line. A
+        // line of nothing else is a font without a usable map, as before.
+        bool other = false;
+        for (const fz_stext_char *c = line_->first_char; c && !other; c = c->next) {
+            other = !(c->c >= 0xF000 && c->c <= 0xF0FF) && c->c != ' ' && c->c != '\t';
+        }
         std::string text;
-        for (const fz_stext_char *c = line_->first_char; c; c = c->next) utf8::append_codepoint(text, static_cast<std::uint32_t>(c->c));
+        for (const fz_stext_char *c = line_->first_char; c; c = c->next) {
+            const bool symbol = c->c >= 0xF000 && c->c <= 0xF0FF;
+            utf8::append_codepoint(text, symbol && other ? 0x2022u : static_cast<std::uint32_t>(c->c));
+        }
         text = trimmed(text);
         if (const auto analysis = utf8::analyze(text); analysis.codepoints == 0 || !analysis.likely_text()) return {};
         return text;

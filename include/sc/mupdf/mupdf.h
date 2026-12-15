@@ -92,7 +92,8 @@ namespace sc::mupdf {
         }
 
         // The line's text, trimmed: empty when it has none or it doesn't look like text (a font
-        // without a usable character map gives control characters and the like).
+        // without a usable character map gives control characters and the like). Symbol and
+        // Wingdings bullets (private use U+F000-U+F0FF) beside other text read as "•".
         [[nodiscard]] std::string text() const;
 
         // No characters, or only spaces (no-break too) and tabs: some PDFs draw whole lines of spaces. text() is

@@ -5,6 +5,8 @@
 #include "sample_pdf.h"
 #include "sc_test.h"
 
+#include <algorithm>
+#include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <optional>
@@ -15,6 +17,39 @@
 
 namespace {
     bool contains(const std::string &text, const std::string &part) { return text.find(part) != std::string::npos; }
+
+    // One page, Helvetica with a ToUnicode map that gives "A" as U+F0D8, as a Wingdings bullet comes
+    // out: a line with a bullet before text, a line of bullets only, and a line of spaces only.
+    std::string symbol_pdf() {
+        const std::string cmap = "/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CMapName /sym def "
+                                 "1 begincodespacerange <00> <FF> endcodespacerange "
+                                 "1 beginbfchar <41> <F0D8> endbfchar endcmap CMapName currentdict /CMap defineresource pop end end";
+        const std::string content = "BT /F1 12 Tf 72 700 Td (A Roof sheeting) Tj ET\n"
+                                    "BT /F1 12 Tf 72 650 Td (AAA) Tj ET\n"
+                                    "BT /F1 12 Tf 72 600 Td (        ) Tj ET\n";
+        const std::vector<std::string> objects{
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+            "<< /Length " + std::to_string(content.size()) + " >>\nstream\n" + content + "endstream",
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /ToUnicode 6 0 R >>",
+            "<< /Length " + std::to_string(cmap.size()) + " >>\nstream\n" + cmap + "\nendstream",
+        };
+        std::string pdf = "%PDF-1.4\n";
+        std::vector<std::size_t> offsets;
+        for (std::size_t i = 0; i < objects.size(); ++i) {
+            offsets.push_back(pdf.size());
+            pdf += std::to_string(i + 1) + " 0 obj\n" + objects[i] + "\nendobj\n";
+        }
+        const auto xref = pdf.size();
+        pdf += "xref\n0 " + std::to_string(objects.size() + 1) + "\n0000000000 65535 f \n";
+        for (const auto offset: offsets) {
+            char entry[24];
+            std::snprintf(entry, sizeof entry, "%010zu 00000 n \n", offset);
+            pdf += entry;
+        }
+        return pdf + "trailer\n<< /Size " + std::to_string(objects.size() + 1) + " /Root 1 0 R >>\nstartxref\n" + std::to_string(xref) + "\n%%EOF\n";
+    }
 
     // The line with exactly this text on the page, with its block's line count.
     struct found_line {
@@ -159,6 +194,22 @@ int main() {
         for (const auto block: document.page(0).blocks()) {
             for (const auto line: block) CHECK(!line.blank());
         }
+    }
+
+    SECTION("Symbol bullets beside text read as a bullet; lines of spaces are blank");
+    {
+        const auto symbols = sc::mupdf::document::from_memory(symbol_pdf());
+        std::vector<std::string> texts;
+        std::vector<bool> blanks;
+        for (const auto block: symbols.page(0).blocks()) {
+            for (const auto line: block) {
+                texts.push_back(line.text());
+                blanks.push_back(line.blank());
+            }
+        }
+        // The bullet before text, the line of bullets only (still no text), the line of spaces.
+        CHECK_EQ(texts, (std::vector<std::string>{"\u2022 Roof sheeting", "", ""}));
+        CHECK_EQ(blanks, (std::vector<bool>{false, false, true}));
     }
 
     SECTION("Page images as PNG");
