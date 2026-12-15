@@ -155,6 +155,10 @@ int main() {
         CHECK(none.type() == sc::mupdf::block_type::other);
         CHECK_EQ(none.line_count(), std::size_t{0});
         CHECK(sc::mupdf::line{}.text().empty());
+        CHECK(sc::mupdf::line{}.blank());
+        for (const auto block: document.page(0).blocks()) {
+            for (const auto line: block) CHECK(!line.blank());
+        }
     }
 
     SECTION("Page images as PNG");

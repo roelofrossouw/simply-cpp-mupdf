@@ -95,6 +95,10 @@ namespace sc::mupdf {
         // without a usable character map gives control characters and the like).
         [[nodiscard]] std::string text() const;
 
+        // No characters, or only spaces (no-break too) and tabs: some PDFs draw whole lines of spaces. text() is
+        // empty for these too; this tells them apart from lines that don't read as text.
+        [[nodiscard]] bool blank() const;
+
         [[nodiscard]] rect bbox() const;
 
         // The most common character size in the line, in points: superscripts and footnote marks

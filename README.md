@@ -64,7 +64,8 @@ font's flags or, since many PDFs embed bold faces without the flag, its name.
 `font_size()` is the line's most common character size, so a superscript
 doesn't change it. `text()` is empty for a line that doesn't decode to text
 (a font without a usable character map), so a scanned or oddly encoded page
-reads as empty rather than as garbage.
+reads as empty rather than as garbage. `blank()` tells the lines with only
+spaces apart, which some PDFs draw by the dozen.
 
 Failures throw `sc::mupdf::error` with MuPDF's message: a file that can't be
 opened, a wrong password, a damaged page. `document.page(n)` throws

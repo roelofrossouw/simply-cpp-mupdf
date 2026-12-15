@@ -111,6 +111,14 @@ namespace sc::mupdf {
         return text;
     }
 
+    bool line::blank() const {
+        if (!line_) return true;
+        for (const fz_stext_char *c = line_->first_char; c; c = c->next) {
+            if (c->c != ' ' && c->c != '\t' && c->c != 0xa0) return false;
+        }
+        return true;
+    }
+
     rect line::bbox() const { return line_ ? to_rect(line_->bbox) : rect{}; }
 
     double line::font_size() const {
